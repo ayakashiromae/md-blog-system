@@ -9,9 +9,9 @@ final class Blog
     {
         $meta = [];
         $body = $text;
-        if (preg_match('/\A---\h*\R(.*?)\R---\h*(?:\R|\z)/s', $text, $m)) {
+        if (preg_match('/\A---\h*\R(.*?)\R---\h*(?:\R|\z)/su', $text, $m)) {
             $body = substr($text, strlen($m[0]));
-            foreach (preg_split('/\R/', $m[1]) ?: [] as $line) {
+            foreach (preg_split('/\R/u', $m[1]) ?: [] as $line) {
                 if (trim($line) === '' || preg_match('/^\s*#/', $line)) continue;
                 if (!preg_match('/^([A-Za-z_][A-Za-z0-9_-]*)\s*:\s*(.*)$/u', $line, $parts)) {
                     error_log("[$source] front matter の行を解釈できません: $line");
@@ -38,12 +38,85 @@ final class Blog
     {
         if (is_array($value)) $parts = $value;
         else {
-            $value = trim($value);
+            $value = self::normalizeTagWhitespace($value);
             if (str_starts_with($value, '[') && str_ends_with($value, ']')) $value = substr($value, 1, -1);
             $parts = $value === '' ? [] : explode(',', $value);
         }
-        $tags = array_map(fn($v) => self::unquote(trim((string)$v)), $parts);
+        $tags = array_map(fn($v) => self::unquote(self::normalizeTagWhitespace((string)$v)), $parts);
         return array_values(array_unique(array_filter($tags, fn($v) => $v !== '')));
+    }
+
+    /**
+     * 前後の空白(半角スペース・タブ・改行・全角スペース U+3000・NBSP U+00A0)を取り除く。
+     * 表示に使う文字列そのもの(内部の文字は変えない)。
+     */
+    public static function normalizeTagWhitespace(string $value): string
+    {
+        return preg_replace('/^[\s\x{3000}\x{00A0}]+|[\s\x{3000}\x{00A0}]+$/u', '', $value) ?? $value;
+    }
+
+    /**
+     * タグの同一判定に使う比較キー。前後の空白を取り除いたうえで、
+     * mb_convert_kana('as') 相当(全角英数字・全角スペースを半角化)してから小文字化する。
+     * 表示用の文字列はこの関数を通さない(元の表記のまま使う)。
+     */
+    public static function tagComparisonKey(string $value): string
+    {
+        $normalized = self::normalizeTagWhitespace($value);
+        $normalized = mb_convert_kana($normalized, 'as');
+        return mb_strtolower($normalized);
+    }
+
+    /**
+     * [tag_groups] セクションをグループ名 => タグ配列に変換する。
+     */
+    public static function parseTagGroups(array $rawGroups): array
+    {
+        $groups = [];
+        foreach ($rawGroups as $name => $value) {
+            $name = self::normalizeTagWhitespace((string)$name);
+            $tags = self::parseTags(is_array($value) ? $value : (string)$value);
+            if ($name !== '' && $tags) $groups[$name] = $tags;
+        }
+        return $groups;
+    }
+
+    /**
+     * タグ別の件数を定義順のグループに分類する。
+     */
+    public static function groupTags(array $counts, array $groupDefs, string $otherLabel = 'その他'): array
+    {
+        $tagGroups = []; $duplicates = [];
+        foreach ($groupDefs as $group => $tags) foreach ($tags as $tag) {
+            $key = self::tagComparisonKey((string)$tag);
+            if (isset($tagGroups[$key])) {
+                if (!isset($duplicates[$key])) {
+                    error_log('[tag_groups] タグ「' . $tag . '」は複数のグループに定義されています。');
+                    $duplicates[$key] = true;
+                }
+                continue;
+            }
+            $tagGroups[$key] = (string)$group;
+        }
+        $result = [];
+        foreach ($groupDefs as $group => $_) $result[(string)$group] = [];
+        $other = [];
+        foreach ($counts as $tag => $count) {
+            $group = $tagGroups[self::tagComparisonKey((string)$tag)] ?? null;
+            if ($group === null) $other[(string)$tag] = $count;
+            else $result[$group][(string)$tag] = $count;
+        }
+        $sort = static function (array &$tags): void {
+            uksort($tags, static function (string $a, string $b) use ($tags): int {
+                return $tags[$b] <=> $tags[$a] ?: strnatcasecmp($a, $b) ?: strcmp($a, $b);
+            });
+        };
+        foreach ($result as $group => &$tags) {
+            if ($tags) $sort($tags); else unset($result[$group]);
+        }
+        unset($tags);
+        if ($other) { $sort($other); $result[$otherLabel] = $other; }
+        return $result;
     }
 
     private static function unquote(string $value): string

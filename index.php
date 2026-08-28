@@ -47,8 +47,8 @@ try {
 }
 if ($iniWarning !== null) error_log('config.ini の読み込み警告: ' . $iniWarning);
 if ($config === false || !isset($config['site'])) friendlyError('config.ini の書き方に誤りがあります。引用符やセクション名を確認してください。');
-$config += ['author' => [], 'links' => [], 'theme' => []];
-$site = array_merge(['title'=>'Blog','description'=>'','base_url'=>'','path_prefix'=>'','language'=>'ja','timezone'=>'Asia/Tokyo','per_page'=>10], $config['site']);
+$config += ['author' => [], 'links' => [], 'theme' => [], 'tag_groups' => []];
+$site = array_merge(['title'=>'Blog','description'=>'','base_url'=>'','path_prefix'=>'','language'=>'ja','timezone'=>'Asia/Tokyo','per_page'=>10,'other_group_label'=>'その他','tag_groups_open'=>false], $config['site']);
 $site['base_url'] = normalizeBaseUrl((string)$site['base_url']);
 $config['site'] = $site;
 try { $timezone = new DateTimeZone((string)$site['timezone']); } catch (Throwable) { friendlyError('config.ini の timezone が正しくありません（例: Asia/Tokyo）。'); }
@@ -74,6 +74,32 @@ function cardsHtml(array $items): string {
     }
     return $out . '</div>';
 }
+function tagsSectionHtml(array $articles, Blog $blog): string {
+    global $config;
+    $counts = $blog->tags($articles);
+    $groupDefs = Blog::parseTagGroups($config['tag_groups'] ?? []);
+    $out = '<section class="widget"><h2>タグ</h2>';
+    if (!$groupDefs || !$counts) {
+        $out .= '<div class="tag-cloud">';
+        foreach ($counts as $tag=>$n) $out.='<a class="tag" href="'.h(url('tag/'.rawurlencode($tag).'/')).'">'.h($tag).' ('.$n.')</a>';
+        return $out.'</div></section>';
+    }
+    $configuredLabel = $config['site']['other_group_label'] ?? '';
+    $otherLabel = is_string($configuredLabel) && trim($configuredLabel) !== '' ? $configuredLabel : 'その他';
+    $groups = Blog::groupTags($counts, $groupDefs, $otherLabel);
+    $open = !empty($config['site']['tag_groups_open']) ? ' open' : '';
+    foreach ($groups as $group=>$tags) {
+        $tagSet = array_fill_keys(array_map(fn($tag) => Blog::tagComparisonKey((string)$tag), array_keys($tags)), true);
+        $articleCount = 0;
+        foreach ($articles as $article) foreach ($article['tags'] as $tag) {
+            if (isset($tagSet[Blog::tagComparisonKey((string)$tag)])) { $articleCount++; break; }
+        }
+        $out .= '<details class="tag-group"'.$open.'><summary>'.h($group).' ('.$articleCount.')</summary><div class="tag-cloud">';
+        foreach ($tags as $tag=>$n) $out.='<a class="tag" href="'.h(url('tag/'.rawurlencode($tag).'/')).'">'.h($tag).' ('.$n.')</a>';
+        $out .= '</div></details>';
+    }
+    return $out.'</section>';
+}
 function sidebarHtml(array $articles, Blog $blog): string {
     global $config;
     $author = $config['author']; $out = '';
@@ -87,7 +113,7 @@ function sidebarHtml(array $articles, Blog $blog): string {
     $out .= '<section class="widget calendar" data-days="' . h(json_encode($calendarArticles, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES) ?: '{}') . '"><div class="calendar-head"><button type="button" data-prev aria-label="前月">‹</button><h2>カレンダー</h2><button type="button" data-next aria-label="次月">›</button></div><div data-calendar></div></section>';
     $out .= '<section class="widget"><h2>最新記事</h2><ul>'; foreach(array_slice($articles,0,5) as $a) $out.='<li><a href="'.h(articleUrl($a)).'">'.h((string)$a['title']).'</a></li>'; $out.='</ul></section>';
     $out .= '<section class="widget"><h2>月別アーカイブ</h2><ul>'; foreach($blog->archives($articles) as $m=>$n) $out.='<li><a href="'.h(url('archive/'.$m.'/')).'">'.h($m).' ('.$n.')</a></li>'; $out.='</ul></section>';
-    $out .= '<section class="widget"><h2>タグ</h2><div class="tag-cloud">'; foreach($blog->tags($articles) as $tag=>$n) $out.='<a class="tag" href="'.h(url('tag/'.rawurlencode($tag).'/')).'">'.h($tag).' ('.$n.')</a>'; return $out.'</div></section>';
+    return $out . tagsSectionHtml($articles, $blog);
 }
 function renderPage(string $content, string $title, string $canonical): never {
     global $view,$site,$config,$articles,$blog;
@@ -121,7 +147,7 @@ if ($route['name'] === 'article') {
 }
 if (in_array($route['name'],['day','tag','archive'],true)) {
     if($route['name']==='day'){$filtered=array_values(array_filter($articles,fn($a)=>$a['date']===$route['date']));$heading=$route['date'].' の記事';}
-    elseif($route['name']==='tag'){$filtered=array_values(array_filter($articles,fn($a)=>in_array($route['tag'],$a['tags'],true)));$heading='タグ: '.$route['tag'];}
+    elseif($route['name']==='tag'){$routeTagKey=Blog::tagComparisonKey($route['tag']);$filtered=array_values(array_filter($articles,fn($a)=>in_array($routeTagKey,array_map(fn($t)=>Blog::tagComparisonKey((string)$t),$a['tags']),true)));$heading='タグ: '.$route['tag'];}
     else{$filtered=array_values(array_filter($articles,fn($a)=>$a['date']&&str_starts_with($a['date'],$route['month'])));$heading=$route['month'].' の記事';}
     if(!$filtered) notFound(); $content=$view->render('day',['heading'=>$heading,'articles'=>cardsHtml($filtered)]); renderPage($content,$heading.' | '.$site['title'],absoluteUrl(ltrim(parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH)??'','/')));
 }

@@ -38,6 +38,8 @@ GitHub のページ( https://github.com/ayakashiromae/md-blog-system )で緑色�
 - `[theme] accent`（任意）: テーマ色。既定値は `#1f8a4c`
 - `font`（任意）: `system` または `serif`。既定値は `system`
 
+タグをカテゴリ分けしたい場合は、`config.ini` に `[tag_groups]` を追記し、`執筆・メモ = "Markdown, メモ"` のように「グループ名 = タグをカンマ区切り」で書きます。サイドバーのタグがグループごとの折りたたみ表示になり、どのグループにも書かれていないタグは自動的に「その他」に入ります。`[tag_groups]` を書かなければ、今までどおりの一覧表示のままです。「その他」という表示名を変えたい場合は `[site] other_group_label` で任意の名前に変更できます。また `[site] tag_groups_open = true` にすると、サイドバーのグループを最初から開いた状態で表示できます（既定は閉じた状態）。
+
 値に日本語や記号を含む場合は `title = "私のブログ"` のようにダブルクォートで囲みます。
 
 サブフォルダーへ設置する場合も、`base_url = "https://example.com/blog"` とは書きません。`base_url = "https://example.com"`、`path_prefix = "/blog"` と分けて指定します。

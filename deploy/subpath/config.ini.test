@@ -6,6 +6,8 @@ path_prefix = "/mdblog"
 language = "ja"
 timezone = "Asia/Tokyo"
 per_page = 10
+other_group_label = "その他"
+tag_groups_open = false
 
 [author]
 name = "Test Author"
@@ -17,3 +19,11 @@ icon = ""
 [theme]
 accent = "#1f8a4c"
 font = "system"
+
+[tag_groups]
+; 任意: サイドバーのタグをグループ分けして表示します。
+; グループ名 = タグをカンマ区切り(大文字小文字は区別しません。前後の空白は無視されます)
+; ここに書かれていないタグは自動的に「その他」グループに入ります。
+; このセクションを削除するか空にすると、従来どおりグループ分けなしのタグ一覧に戻ります。
+執筆・メモ = "Markdown, メモ"
+お知らせ = "お知らせ, ブログ"
