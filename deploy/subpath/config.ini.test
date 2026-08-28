@@ -1,0 +1,19 @@
+[site]
+title = "Subpath Test Blog"
+description = "Subpath deployment test"
+base_url = "https://example.com"
+path_prefix = "/mdblog"
+language = "ja"
+timezone = "Asia/Tokyo"
+per_page = 10
+
+[author]
+name = "Test Author"
+bio = ""
+icon = ""
+
+[links]
+
+[theme]
+accent = "#1f8a4c"
+font = "system"

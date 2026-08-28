@@ -1,0 +1,33 @@
+; このファイルをリポジトリルートの config.ini にコピーして使います。
+[site]
+; 必須: ブログ名
+title = "あなたのブログ名"
+; 任意: ブログの短い説明。既定値は空文字
+description = "ブログの短い説明"
+; 必須: スキームと実際のドメインのみ。パスは含めません
+; 本番環境の実ドメインに差し替えてください。
+base_url = "https://example.com"
+; 必須: この配備キットでは変更しないでください
+path_prefix = "/mdblog"
+; 任意: ページの言語。既定値は "ja"
+language = "ja"
+; 任意: 公開日の判定に使うタイムゾーン。既定値は "Asia/Tokyo"
+timezone = "Asia/Tokyo"
+; 任意: 1ページの記事数。既定値は 10
+per_page = 10
+
+[author]
+; 以下はすべて任意。既定値は空で、空でも表示上問題ありません。
+name = "あなたの名前"
+bio = "短い自己紹介"
+icon = "" ; uploads/ に置いた画像のファイル名。既定値は空
+
+[links]
+; 任意: 「表示名 = URL」を必要な数だけ追加します。既定ではリンクなし。
+GitHub = "https://github.com/example"
+
+[theme]
+; 任意: # と6桁のカラーコード。既定値は "#1f8a4c"
+accent = "#1f8a4c"
+; 任意: system または serif。既定値は "system"
+font = "system"

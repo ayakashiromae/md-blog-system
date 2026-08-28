@@ -1,0 +1,16 @@
+services:
+  mdblog:
+    image: php:8.2-apache
+    container_name: mdblog
+    command: ["sh", "-c", "a2enmod rewrite >/dev/null && sed -i 's/AllowOverride None/AllowOverride All/g' /etc/apache2/apache2.conf && apache2-foreground"]
+    volumes:
+      - ../../:/var/www/html/mdblog
+    restart: unless-stopped
+    mem_limit: 128m
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    name: ${PROXY_NETWORK:-mdblog_test}
+    external: true
