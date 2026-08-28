@@ -1,0 +1,9 @@
+Options -Indexes
+RewriteEngine On
+
+# 設定と原稿はURLから直接読ませない
+RewriteRule ^(?:config(?:\.example)?\.ini|articles(?:/|$)|lib(?:/|$)|vendor(?:/|$)|tests(?:/|$)|templates(?:/|$)) - [F,L,NC]
+
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.php [L,QSA]

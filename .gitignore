@@ -1,0 +1,6 @@
+config.ini
+uploads/*
+!uploads/.gitkeep
+!uploads/sample.jpg
+.DS_Store
+Thumbs.db
